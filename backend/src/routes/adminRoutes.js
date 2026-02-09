@@ -1,6 +1,8 @@
 import express from "express";
 import { protect } from "../middlewares/authMiddleware.js";
-import { authorizeRoles } from "../middlewares/roleMiddleware.js";
+import { authorizePermissions } from "../middlewares/permissionMiddleware.js";
+import { PERMISSIONS } from "../utils/roles.js";
+
 import {
   getAllUsers,
   getUserById,
@@ -14,22 +16,52 @@ import {
 
 const router = express.Router();
 
-// All routes require admin role 
 router.use(protect);
-router.use(authorizeRoles("admin", "superadmin"));
 
 // Dashboard
-router.get("/dashboard", getAdminDashboard);
+router.get(
+  "/dashboard",
+  authorizePermissions(PERMISSIONS.VIEW_ADMIN_DASHBOARD),
+  getAdminDashboard
+);
 
-// User management ka
-router.get("/users", getAllUsers);
-router.get("/users/:id", getUserById);
-router.post("/users", createUser);
-router.put("/users/:id", updateUser);
-router.delete("/users/:id", deleteUser);
+// User management
+router.get(
+  "/users",
+  authorizePermissions(PERMISSIONS.VIEW_ADMIN_USERS),
+  getAllUsers
+);
+router.get(
+  "/users/:id",
+  authorizePermissions(PERMISSIONS.VIEW_ADMIN_USERS),
+  getUserById
+);
+router.post(
+  "/users",
+  authorizePermissions(PERMISSIONS.MANAGE_USERS),
+  createUser
+);
+router.put(
+  "/users/:id",
+  authorizePermissions(PERMISSIONS.MANAGE_USERS),
+  updateUser
+);
+router.delete(
+  "/users/:id",
+  authorizePermissions(PERMISSIONS.MANAGE_USERS),
+  deleteUser
+);
 
-// Attendance ka
-router.get("/attendance", getAllUsersAttendance);
-router.get("/attendance/:id", getUserAttendance);
+// Attendance
+router.get(
+  "/attendance",
+  authorizePermissions(PERMISSIONS.VIEW_ADMIN_ATTENDANCE),
+  getAllUsersAttendance
+);
+router.get(
+  "/attendance/:id",
+  authorizePermissions(PERMISSIONS.VIEW_ADMIN_ATTENDANCE),
+  getUserAttendance
+);
 
 export default router;

@@ -1,6 +1,7 @@
 import express from "express";
 import { protect } from "../middlewares/authMiddleware.js";
-import { authorizeRoles } from "../middlewares/roleMiddleware.js";
+import { authorizePermissions } from "../middlewares/permissionMiddleware.js";
+import { PERMISSIONS } from "../utils/roles.js";
 
 
 import {
@@ -21,7 +22,7 @@ const router = express.Router();
 router.post(
   "/create",
   protect,
-  authorizeRoles("admin"),
+  authorizePermissions(PERMISSIONS.MANAGE_TICKETS),
   createTicket
 );
 
@@ -29,7 +30,7 @@ router.post(
 router.delete(
   "/:id",
    protect,
-   authorizeRoles("admin"),
+   authorizePermissions(PERMISSIONS.MANAGE_TICKETS),
     deleteTicket
   );
 
@@ -37,7 +38,7 @@ router.delete(
 router.put(
   "/assign/:id",
   protect,
-  authorizeRoles("admin"),
+  authorizePermissions(PERMISSIONS.MANAGE_TICKETS),
   assignTicket
 );
 
@@ -45,7 +46,7 @@ router.put(
 router.put(
   "/status/:id",
   protect,
-  authorizeRoles("admin", "superadmin"),
+  authorizePermissions(PERMISSIONS.MANAGE_TICKETS),
   updateTicketStatus
 );
 
@@ -53,7 +54,7 @@ router.put(
 router.get(
   "/all",
   protect,
-  authorizeRoles("admin", "superadmin"),
+  authorizePermissions(PERMISSIONS.VIEW_ADMIN_TICKETS),
   getAllTickets
 );
 
@@ -63,6 +64,7 @@ router.get(
 router.get(
   "/my",
   protect,
+  authorizePermissions(PERMISSIONS.VIEW_USER_TASKS),
   getMyTickets
 );
 
@@ -70,6 +72,7 @@ router.get(
 router.put(
   "/my/:id",
   protect,
+  authorizePermissions(PERMISSIONS.VIEW_USER_TASKS),
   updateMyTicketStatus
 );
 

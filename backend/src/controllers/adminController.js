@@ -1,11 +1,13 @@
 import User from "../models/User.js";
 import Ticket from "../models/Ticket.js";
+import Role from "../models/Role.js";
 
 // Get all users
 export const getAllUsers = async (req, res) => {
   try {
     const users = await User.find()
       .select("-password")
+      .populate("customRole", "name key permissions")
       .sort({ createdAt: -1 });
 
     res.json(users);
@@ -17,7 +19,9 @@ export const getAllUsers = async (req, res) => {
 // Get single user
 export const getUserById = async (req, res) => {
   try {
-    const user = await User.findById(req.params.id).select("-password");
+    const user = await User.findById(req.params.id)
+      .select("-password")
+      .populate("customRole", "name key permissions");
     if (!user) {
       return res.status(404).json({ message: "User not found" });
     }
@@ -30,7 +34,7 @@ export const getUserById = async (req, res) => {
 // Create user/admin
 export const createUser = async (req, res) => {
   try {
-    const { name, email, password, role } = req.body;
+    const { name, email, password, role, customRoleId } = req.body;
 
     if (!name || !email || !password) {
       return res.status(400).json({ message: "All fields required" });
@@ -41,11 +45,24 @@ export const createUser = async (req, res) => {
       return res.status(400).json({ message: "User already exists" });
     }
 
+    const userRole = role || "user";
+
+    if (userRole === "custom" && !customRoleId) {
+      return res.status(400).json({ message: "Custom role is required" });
+    }
+    if (userRole === "custom") {
+      const roleExists = await Role.findById(customRoleId).select("_id");
+      if (!roleExists) {
+        return res.status(400).json({ message: "Custom role not found" });
+      }
+    }
+
     const user = await User.create({
       name,
       email,
       password,
-      role: role || "user",
+      role: userRole,
+      customRole: userRole === "custom" ? customRoleId || null : null,
     });
 
     res.status(201).json({
@@ -55,6 +72,7 @@ export const createUser = async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
+        customRole: user.customRole,
         isActive: user.isActive,
       },
     });
@@ -67,7 +85,7 @@ export const createUser = async (req, res) => {
 // Update user
 export const updateUser = async (req, res) => {
   try {
-    const { name, email, role, isActive } = req.body;
+    const { name, email, role, isActive, customRoleId } = req.body;
     const user = await User.findById(req.params.id);
 
     if (!user) {
@@ -76,7 +94,19 @@ export const updateUser = async (req, res) => {
 
     if (name) user.name = name;
     if (email) user.email = email;
-    if (role) user.role = role;
+    if (role) {
+      if (role === "custom" && !customRoleId) {
+        return res.status(400).json({ message: "Custom role is required" });
+      }
+      if (role === "custom") {
+        const roleExists = await Role.findById(customRoleId).select("_id");
+        if (!roleExists) {
+          return res.status(400).json({ message: "Custom role not found" });
+        }
+      }
+      user.role = role;
+      user.customRole = role === "custom" ? customRoleId || null : null;
+    }
     if (isActive !== undefined) user.isActive = isActive;
 
     await user.save();
@@ -88,6 +118,7 @@ export const updateUser = async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
+        customRole: user.customRole,
         isActive: user.isActive,
       },
     });

@@ -3,11 +3,13 @@ import crypto from "crypto";
 import nodemailer from "nodemailer";
 import bcrypt from "bcryptjs";
 import generateToken from "../utils/generateToken.js";
+import { resolveUserPermissions } from "../utils/permissions.js";
+import Role from "../models/Role.js";
 
 // SIGNUP
 export const signup = async (req, res) => {
   try {
-    const { name, email, password, role } = req.body;
+    const { name, email, password, role, customRoleId } = req.body;
     if (!name || !email || !password)
       return res.status(400).json({ message: "All fields required" });
 
@@ -15,11 +17,23 @@ export const signup = async (req, res) => {
     if (userExists)
       return res.status(400).json({ message: "User already exists" });
 
+    const userRole = role || "user";
+
+    if (userRole === "custom" && !customRoleId) {
+      return res.status(400).json({ message: "Custom role is required" });
+    }
+    if (userRole === "custom") {
+      const roleExists = await Role.findById(customRoleId).select("_id");
+      if (!roleExists) {
+        return res.status(400).json({ message: "Custom role not found" });
+      }
+    }
     const user = await User.create({
       name,
       email,
       password,
-      role: role || "user",
+      role: userRole,
+      customRole: userRole === "custom" ? customRoleId || null : null,
     });
 
     res.status(201).json({
@@ -49,12 +63,7 @@ export const login = async (req, res) => {
       return res.status(403).json({ message: "Account is disabled" });
     }
 
-    // Track check-in time
-    const checkInTime = new Date();
-    user.attendanceLogs.push({
-      checkIn: checkInTime,
-    });
-    await user.save();
+    const permissions = await resolveUserPermissions(user);
 
     res.json({
       message: "Login successful",
@@ -64,7 +73,8 @@ export const login = async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
-        permissions: user.permissions,
+        customRole: user.customRole,
+        permissions,
         avatar: user.avatar,
         bio: user.bio,
       },
@@ -164,19 +174,6 @@ export const updatePassword = async (req, res) => {
 // LOGOUT
 export const logout = async (req, res) => {
   try {
-    // Track check-out time
-    const user = await User.findById(req.user._id);
-    if (user.attendanceLogs.length > 0) {
-      const lastLog = user.attendanceLogs[user.attendanceLogs.length - 1];
-      if (lastLog && !lastLog.checkOut) {
-        const checkOutTime = new Date();
-        lastLog.checkOut = checkOutTime;
-        const duration = Math.floor((checkOutTime - lastLog.checkIn) / (1000 * 60));
-        lastLog.duration = duration;
-        await user.save();
-      }
-    }
-
     res.json({ 
       message: "Logout successful",
       success: true 
@@ -190,8 +187,11 @@ export const logout = async (req, res) => {
 // GET PROFILE
 export const getProfile = async (req, res) => {
   try {
-    const user = await User.findById(req.user._id).select("-password");
-    res.json(user);
+    const user = await User.findById(req.user._id)
+      .select("-password")
+      .populate("customRole", "name key permissions");
+    const permissions = await resolveUserPermissions(user);
+    res.json({ ...user.toObject(), permissions });
   } catch (error) {
     res.status(500).json({ message: "Server error" });
   }

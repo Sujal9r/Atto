@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
+import { SYSTEM_ROLE_KEYS } from "../utils/roles.js";
 
 const userSchema = new mongoose.Schema(
   {
@@ -8,8 +9,13 @@ const userSchema = new mongoose.Schema(
     password: { type: String, required: true },
     role: {
       type: String,
-      enum: ["user", "admin", "superadmin"],
+      enum: [...SYSTEM_ROLE_KEYS, "custom"],
       default: "user",
+    },
+    customRole: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Role",
+      default: null,
     },
     permissions: {
       type: [String],
@@ -27,15 +33,17 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
-    resetToken: String,          
+    resetToken: String,
     resetTokenExpire: Date,
-    attendanceLogs: [{
-      checkIn: { type: Date, required: true },
-      checkOut: { type: Date },
-      duration: { type: Number }, // in minutes
-    }],
+    attendanceLogs: [
+      {
+        checkIn: { type: Date, required: true },
+        checkOut: { type: Date },
+        duration: { type: Number }, // in minutes
+      },
+    ],
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 // hash password before save
