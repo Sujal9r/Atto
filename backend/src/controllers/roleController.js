@@ -77,6 +77,7 @@ export const createRole = async (req, res) => {
     const role = await Role.create({
       name: name.toString().trim(),
       key: derivedKey,
+      slug: derivedKey,
       permissions: filteredPermissions,
       isSystem: false,
     });
@@ -100,6 +101,7 @@ export const updateRole = async (req, res) => {
       const { name, permissions } = req.body;
       const payload = {
         name: name && name.toString().trim() ? name.toString().trim() : roleId,
+        slug: roleId,
         permissions: Array.isArray(permissions)
           ? permissions.filter((perm) => ALL_PERMISSIONS.includes(perm))
           : [],
@@ -126,6 +128,10 @@ export const updateRole = async (req, res) => {
     const { name, permissions } = req.body;
     if (name && name.toString().trim()) {
       role.name = name.toString().trim();
+    }
+
+    if (!role.slug && role.key) {
+      role.slug = role.key;
     }
 
     if (Array.isArray(permissions)) {
